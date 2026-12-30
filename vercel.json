@@ -1,0 +1,14 @@
+{
+  "rewrites": [
+    {
+      "source": "/((?!api/|assets/|merch/|brand/|icons/|manifest\\.webmanifest|sw\\.js|favicon|icon-|apple-touch-icon|robots\\.txt|offline\\.html|content\\.json).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/(merch|brand)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" }] },
+    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }, { "key": "Service-Worker-Allowed", "value": "/" }] },
+    { "source": "/(favicon.*|icon-.*|apple-touch-icon.png|icons/.*|manifest.webmanifest)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] }
+  ]
+}
