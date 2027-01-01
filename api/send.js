@@ -1,10 +1,10 @@
-// Receives a finished order / quote / enquiry (with its PDF + Word files), emails it to NOX Digital and keeps a copy for the admin inbox.
+// Receives a finished shop order (with its PDF) and emails it to the shop owner. Orders themselves are kept by api/orders.js.
 // Email goes out through Resend (https://resend.com). Set RESEND_API_KEY (+ MAIL_FROM, MAIL_TO) in Vercel.
-import { configured, getJSON, setJSON, verifyToken, body, send } from './_lib.js'
+import { configured, getJSON, requireAdmin, body, send, K } from './_lib.js'
 
 const KEY = process.env.RESEND_API_KEY || ''
-const FROM = process.env.MAIL_FROM || 'NOX Digital <onboarding@resend.dev>'
-const KINDS = ['order', 'enquiry', 'quote', 'audit']
+const FROM = process.env.MAIL_FROM || 'NOX Studio <onboarding@resend.dev>'
+const KINDS = ['order']
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
 const hits = new Map()
 const limited = (ip) => {
@@ -19,7 +19,7 @@ async function recipient() {
   if (process.env.MAIL_TO) return process.env.MAIL_TO
   try {
     if (configured()) {
-      const c = await getJSON('nox:content')
+      const c = await getJSON(K.content)
       const e = c?.collections?.brand?.email
       if (e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return e
     }
@@ -40,11 +40,11 @@ function html(spec, title) {
 export default async function handler(req, res) {
   try {
     if (req.method === 'GET' || (req.method === 'POST' && body(req).action === 'test')) {
-      if (!verifyToken(req)) return send(res, 401, { error: 'Not signed in' })
+      if (!(await requireAdmin(req, res))) return
       const to = await recipient()
       if (req.method === 'GET') return send(res, 200, { emailConfigured: !!KEY, to, from: FROM, storage: configured() })
       if (!KEY) return send(res, 200, { ok: false, error: 'Email is not set up yet (add RESEND_API_KEY).' })
-      const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: FROM, to: [to], subject: 'NOX Digital: test email', html: '<p>Your website can email orders and requests. 🎉</p>' }) })
+      const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' }, body: JSON.stringify({ from: FROM, to: [to], subject: 'NOX Studio: test email', html: '<p>Your website can email orders and requests. 🎉</p>' }) })
       const j = await r.json().catch(() => ({}))
       return send(res, 200, { ok: r.ok, to, error: r.ok ? undefined : j.message || 'Email provider refused the message' })
     }
@@ -55,16 +55,11 @@ export default async function handler(req, res) {
     const spec = b.spec
     if (!KINDS.includes(spec?.kind) || !spec.ref || typeof spec.ref !== 'string' || spec.ref.length > 40) return send(res, 400, { error: 'Bad request' })
     const att = (Array.isArray(b.attachments) ? b.attachments : []).slice(0, 1).filter((a) => /^[\w .()-]{3,90}\.pdf$/i.test(a?.filename || '') && typeof a.content === 'string' && a.content.length < 1_800_000)
-    const title = { order: 'Order form', enquiry: 'Project enquiry', quote: 'Quotation request', audit: 'Website audit request' }[spec.kind]
+    const title = 'Shop order'
     const clean = { ...spec, customer: spec.customer || {}, meta: (spec.meta || []).slice(0, 20), sections: (spec.sections || []).slice(0, 12), totals: (spec.totals || []).slice(0, 8) }
     if (JSON.stringify(clean).length > 60000) return send(res, 413, { error: 'Too large' })
 
-    let stored = false, emailed = false, error
-    if (configured() && spec.kind !== 'order') {
-      const list = (await getJSON('nox:requests', [])) || []
-      await setJSON('nox:requests', [{ id: spec.ref, kind: spec.kind, createdAt: Date.now(), status: 'new', spec: clean }, ...list.filter((x) => x.id !== spec.ref)].slice(0, 800))
-      stored = true
-    }
+    let emailed = false, error
     if (KEY) {
       const to = await recipient()
       const r = await fetch('https://api.resend.com/emails', {
@@ -74,7 +69,7 @@ export default async function handler(req, res) {
       emailed = r.ok
       if (!r.ok) error = ((await r.json().catch(() => ({}))).message) || 'Email provider refused the message'
     } else error = 'Email is not set up on the server yet'
-    return send(res, 200, { ok: true, emailed, stored, error })
+    return send(res, 200, { ok: true, emailed, error })
   } catch (e) {
     return send(res, 500, { error: String(e.message || e) })
   }

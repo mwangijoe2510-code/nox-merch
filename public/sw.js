@@ -1,6 +1,6 @@
 // NOX Studio: works offline once visited. Build files are kept for good, product photos are shown from the saved copy while a fresh one is fetched,
 // and pages are always fetched fresh first (falling back to the saved app shell when there is no connection).
-const V = 'studio-v1'
+const V = 'studio-v2'
 const PHOTOS = /^\/(merch|brand|icons)\//
 self.addEventListener('install', () => self.skipWaiting())
 self.addEventListener('activate', (e) => {

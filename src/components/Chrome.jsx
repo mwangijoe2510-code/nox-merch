@@ -3,10 +3,10 @@ import { Link, useLocation } from 'react-router-dom'
 import { AnimatePresence, m as motion } from 'framer-motion'
 import { Icon } from './Icon.jsx'
 import { NavBag } from './Bag.jsx'
-import { InstallButton } from './StudioInstall.jsx'
+import { InstallButton, InstallMenuItem } from './StudioInstall.jsx'
 import { useSaved } from '../lib/saved.js'
 import { brand } from '../brand.js'
-import { SITE_URL } from '../config.js'
+import { siteLink } from '../lib/site.js'
 import Credit from './Credit.jsx'
 
 // Right side of the top bar: search, saved, install, more, bag.
@@ -37,12 +37,13 @@ export function HeaderRight({ onGuide, onSearch }) {
         <AnimatePresence>
           {menu ? (
             <motion.div className="st-menu" role="menu" initial={{ opacity: 0, y: -8, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.98 }} transition={{ duration: 0.2 }}>
+              <InstallMenuItem onGuide={() => { setMenu(false); onGuide() }} />
               <Link role="menuitem" to="/saved"><Icon name="heart" size={17} /> Saved pieces {saved.length ? <em className="mono">{saved.length}</em> : null}</Link>
               <Link role="menuitem" to="/orders"><Icon name="orders" size={17} /> My orders</Link>
               <Link role="menuitem" to="/info"><Icon name="truck" size={17} /> Delivery &amp; payment</Link>
               <Link role="menuitem" to="/info#size"><Icon name="ruler" size={17} /> Size guide</Link>
               <a role="menuitem" href={`https://wa.me/${brand.whatsapp}`} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={17} /> Chat on WhatsApp</a>
-              <a role="menuitem" href={SITE_URL} rel="noopener"><Icon name="globe" size={17} /> NOX Digital website</a>
+              <a role="menuitem" href={siteLink()} rel="noopener"><Icon name="globe" size={17} /> NOX Digital website</a>
               <div className="st-menu-credit"><Credit /></div>
             </motion.div>
           ) : null}

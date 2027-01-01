@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { products, shop } from '../merch.js'
+import { toast } from './toast.js'
 import { state as contentState, subscribe as onContent } from './content.js'
 import { HEAD, thumb } from './merchTypes.js'
 import { ls } from './store.js'
@@ -19,6 +20,8 @@ const subs = new Set()
 
 export const findProduct = (slug) => products.find((p) => p.slug === slug)
 export const findColor = (p, id) => p?.colors.find((c) => c.id === id) || p?.colors[0]
+// A variant is sold out when the whole product, that colour or that size has been switched off in the admin.
+export const isSoldOut = (p, colorId, size) => !!p && (p.inStock === false || !!findColor(p, colorId)?.soldOut || (!!size && Array.isArray(p.soldOutSizes) && p.soldOutSizes.includes(size)))
 export const productImage = (p, colorId, n = 0) => findColor(p, colorId)?.images?.[n] || ''
 
 function compute() {
@@ -33,7 +36,7 @@ function compute() {
   const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
   // "Complete the look": a hoodie + tee + headwear together earns the bundle discount.
   const pick = (types) => lines.filter((l) => types.includes(l.type)).sort((a, b) => a.price - b.price)[0]
-  const h = pick(['hoodie', 'sweat', 'zip']), t = pick(['tee', 'polo']), c = pick(HEAD)
+  const h = pick(['hoodie', 'sweat', 'zip', 'jacket']), t = pick(['tee', 'polo']), c = pick(HEAD)
   const bundle = h && t && c ? h.price + t.price + c.price : 0
   const discount = Math.round((bundle * (Number(shop.bundleDiscount) || 0)) / 100)
   const count = lines.reduce((s, l) => s + l.qty, 0)
@@ -57,11 +60,15 @@ onContent(() => {
 const id = (slug, color, size) => `${slug}|${color}|${size}`
 export const cart = {
   add(slug, color, size, qty = 1) {
+    const p = findProduct(slug)
+    if (!p) return false
+    if (isSoldOut(p, color, size)) { toast(`${p.name.replace('NOX ', '')} is sold out in that choice`); return false }
     const k = id(slug, color, size)
     const ex = items.find((i) => i.id === k)
     if (ex) ex.qty += qty
     else items = [...items, { id: k, slug, color, size, qty }]
     emit()
+    return true
   },
   setQty(k, q) {
     items = q <= 0 ? items.filter((i) => i.id !== k) : items.map((i) => (i.id === k ? { ...i, qty: Math.min(q, 20) } : i))

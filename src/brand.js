@@ -1,7 +1,8 @@
 import { siteHost } from './config.js'
 
 // Contact details shown in the Studio and printed on every order PDF.
-// If the NOX admin panel is connected, edits made under "Brand & contact" replace these automatically.
+// Edit these here and redeploy. (If the shop shares storage with another NOX project, contact details saved there are used instead,
+// and any field missing from them keeps the value below.)
 export const brand = {
   name: 'NOX Digital',
   studioName: 'NOX Studio',
@@ -10,6 +11,6 @@ export const brand = {
   email: 'info@noxdigital.co.ke',
   location: 'Eldoret, Kenya',
   siteUrl: siteHost,
-  // Shown as the developer credit in the shop (Info page, menu, Saved and Orders). Editable in the admin under Brand & contact.
+  // Shown as the developer credit in the shop (Info page, menu, Saved and Orders).
   devCredit: 'Designed & built by NOX Digital',
 }

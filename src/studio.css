@@ -286,8 +286,64 @@ html.is-studio .wa-fab, html.is-studio .top-clock, html.is-studio .grain { displ
 .st-isheet-box ol { list-style: none; margin: 0 0 14px; padding: 0; display: grid; gap: 10px; text-align: left; }
 .st-isheet-box li { display: grid; grid-template-columns: 30px 1fr; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 14px; background: rgba(255, 255, 255, .05); font-size: 14px; line-height: 1.4; }
 .st-isheet-box li .n { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 99px; background: var(--ink); color: #0a0a0c; font-weight: 800; font-size: 13px; }
-.st-isheet-box .gl { display: inline-block; vertical-align: -6px; margin: 0 2px; }
+.st-isheet-box .st-glyph { display: inline-block; vertical-align: -5px; margin: 0 2px; line-height: 0; }
 @media (max-width: 900px) {
   .st-install { width: 40px; padding: 0; justify-content: center; } .st-install span { display: none; }
   .st-icard { left: 10px; right: 10px; width: auto; bottom: calc(var(--st-tick, 40px) + 10px); }
 }
+
+/* announcement bar: it pushes the top bar and every scene down by its own height */
+.studio.has-ann { --st-ann: calc(34px + env(safe-area-inset-top, 0px)); --st-bar: calc(64px + var(--st-ann)); }
+.studio.has-ann .st-bar { padding-top: var(--st-ann); }
+@media (max-width: 900px) { .studio.has-ann { --st-bar: calc(58px + var(--st-ann)); } .studio.has-ann .st-bar { padding-top: var(--st-ann); } }
+.st-ann { position: absolute; z-index: 50; left: 0; right: 0; top: 0; height: calc(34px + env(safe-area-inset-top, 0px)); padding: env(safe-area-inset-top, 0px) 44px 0; display: flex; align-items: center; justify-content: center; background: #f3f2ee; color: #0a0a0c; }
+.st-ann p { margin: 0; display: flex; gap: 12px; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 600; line-height: 1.2; min-width: 0; overflow: hidden; }
+.st-ann p span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.st-ann a { flex: none; display: inline-flex; align-items: center; gap: 4px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; color: #0a0a0c !important; }
+.st-ann button { position: absolute; right: 8px; bottom: 0; height: 34px; width: 34px; display: grid; place-items: center; border: 0; background: none; color: #0a0a0c !important; border-radius: 50%; }
+.st-ann button:hover { background: rgba(10, 10, 12, .1); }
+/* sold out */
+.sh-it.sold .sh-pic, .sh-it.sold .rl-pic { filter: grayscale(.85) brightness(.7); }
+.sold-tag { display: inline-block; margin-left: 8px; padding: 2px 7px; border-radius: 99px; background: rgba(255, 255, 255, .14); color: #fff; font-style: normal; font-size: 10px; letter-spacing: .1em; text-transform: uppercase; }
+.szg button.sold, .rl-pop .sz button.sold { text-decoration: line-through; opacity: .38; cursor: not-allowed; }
+.sw button.sold { position: relative; opacity: .5; } .sw button.sold::after { content: ''; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #fff; transform: rotate(45deg); }
+.st-btn:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; transform: none; }
+/* orders paused */
+.paused { margin: 6px 0 4px; padding: 16px 16px 18px; border-radius: 16px; border: 1px solid var(--line, rgba(243, 242, 238, .3)); background: rgba(255, 255, 255, .06); display: grid; gap: 10px; }
+.paused b { font-size: 15px; } .paused p { margin: 0; font-size: 13.5px; line-height: 1.5; opacity: .85; }
+.paused .btn { justify-self: start; }
+
+/* sale: old price crossed out */
+.was-pr { margin-left: .55em; color: var(--mute, #8a8a85); font-weight: 400; text-decoration: line-through; text-decoration-thickness: 1px; font-size: .86em; white-space: nowrap; }
+
+/* ───────── install guide: device tabs, lead, ghost button, bottom sheet on phones ───────── */
+.st-isheet-box { max-height: calc(100dvh - 32px); overflow: auto; overscroll-behavior: contain; }
+.st-itabs { display: flex; gap: 4px; padding: 4px; margin: 2px 0 14px; border-radius: 99px; background: rgba(255, 255, 255, .06); }
+.st-itabs button { flex: 1; min-height: 38px; padding: 0 8px; border: 0; border-radius: 99px; background: none; color: var(--mute); font: 600 13px/1 inherit; cursor: pointer; transition: background .2s, color .2s; white-space: nowrap; }
+.st-itabs button.on { background: var(--ink); color: #0a0a0c; }
+.st-itabs button:not(.on):hover { color: var(--ink); }
+.st-isheet-box .st-ilead { margin: 0 0 12px; font-size: 14px; line-height: 1.5; color: var(--ink); text-align: left; }
+.st-isheet-box .st-itip { margin: 0 0 12px; font-size: 13px; line-height: 1.45; color: var(--mute); text-align: left; }
+.st-isheet-box li b { font-weight: 700; }
+.st-isheet-box li .st-glyph { color: var(--ink); }
+.st-ibtn.ghost { background: none; color: var(--ink); border-color: var(--line); margin-top: 0; margin-bottom: 8px; }
+.studio .st-ibtn.ghost { color: var(--ink); }
+.st-ibtn.ghost:hover { border-color: var(--ink); }
+.st-isheet-box > .st-ibtn.wide { margin-top: 6px; }
+.st-icard { padding-right: 46px; }
+.st-icard-go .st-ibtn { min-width: 112px; }
+.st-iclose { width: 34px; height: 34px; }
+@media (max-width: 900px) {
+  .st-icard { position: fixed; left: 10px; right: 10px; bottom: calc(var(--st-tick, 40px) + 10px + env(safe-area-inset-bottom)); width: auto; z-index: 150; }
+  .st-isheet { place-items: end center; padding: 0; }
+  .st-isheet-box { width: 100%; max-width: 520px; border-radius: 26px 26px 0 0; padding: 26px 18px calc(18px + env(safe-area-inset-bottom)); max-height: 92dvh; animation: st-sheet-up .42s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes st-sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+  .st-itabs button { font-size: 12.5px; }
+}
+@media (prefers-reduced-motion: reduce) { .st-icard, .st-isheet-box, .st-isheet { animation: none !important; } }
+.st-ibtn, .st-igho { white-space: nowrap; flex: none; }
+@media (max-width: 420px) {
+  .st-icard { grid-template-columns: 44px 1fr; gap: 12px; padding: 14px 42px 14px 14px; } .st-icard img { width: 44px; height: 44px; border-radius: 11px; }
+  .st-icard-go { gap: 6px; } .st-icard-go .st-ibtn { min-width: 0; padding: 0 16px; } .st-igho { padding: 0 12px; }
+}
+.st-install, .st-install span { white-space: nowrap; }

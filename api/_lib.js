@@ -1,7 +1,10 @@
-// Shared helpers for the NOX admin API (Vercel serverless functions).
+// Shared helpers for the NOX Studio shop API (Vercel serverless functions).
 // Storage is a Redis-compatible REST store: Vercel KV / Upstash Redis.
 // Set KV_REST_API_URL + KV_REST_API_TOKEN (or UPSTASH_REDIS_REST_URL/TOKEN). See README.
+// Every key starts with "studio:" so the shop never mixes with any other NOX project, even if they share one database.
 import crypto from 'node:crypto'
+
+export const K = { auth: 'studio:auth', content: 'studio:content', prev: 'studio:content:prev', orders: 'studio:orders', media: 'studio:media:', mediaIndex: 'studio:media:index' }
 
 const URL_ = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL || ''
 const TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN || ''
@@ -29,24 +32,26 @@ export const getJSON = async (k, d = null) => {
 export const setJSON = (k, v) => kv(['SET', k, JSON.stringify(v)])
 
 // ── auth ──
-const DEFAULT_USER = process.env.ADMIN_USER || 'MyAdminNox'
-const DEFAULT_PASS = process.env.ADMIN_PASS || 'mwangi25'
-const SECRET = process.env.ADMIN_SECRET || crypto.createHash('sha256').update('nox|' + TOKEN + '|' + DEFAULT_USER).digest('hex')
+const KNOWN_USER = 'MyAdminNox', KNOWN_PASS = 'mwangi25' // the starter login written in the README
+const DEFAULT_USER = process.env.ADMIN_USER || KNOWN_USER
+const DEFAULT_PASS = process.env.ADMIN_PASS || KNOWN_PASS
+const SECRET = process.env.ADMIN_SECRET || crypto.createHash('sha256').update('studio|' + TOKEN + '|' + DEFAULT_USER).digest('hex')
 const hashPw = (pw, salt) => crypto.scryptSync(pw, salt, 32).toString('hex')
 const safeEq = (a, b) => {
   const A = Buffer.from(String(a)), B = Buffer.from(String(b))
   return A.length === B.length && crypto.timingSafeEqual(A, B)
 }
 export async function checkLogin(user, pass) {
-  const rec = await getJSON('nox:auth')
+  const rec = await getJSON(K.auth)
   if (rec) return safeEq(user, rec.user) && safeEq(hashPw(String(pass), rec.salt), rec.hash)
   return safeEq(user, DEFAULT_USER) && safeEq(pass, DEFAULT_PASS)
 }
 export async function saveLogin(user, pass) {
   const salt = crypto.randomBytes(16).toString('hex')
-  await setJSON('nox:auth', { user, salt, hash: hashPw(String(pass), salt) })
+  await setJSON(K.auth, { user, salt, hash: hashPw(String(pass), salt) })
 }
-export const isDefaultLogin = async () => !(await getJSON('nox:auth'))
+// true only while the publicly written starter login is the one in use (a login you saved, or one set in ADMIN_USER / ADMIN_PASS, is never "default")
+export const isDefaultLogin = async () => !(await getJSON(K.auth)) && DEFAULT_USER === KNOWN_USER && DEFAULT_PASS === KNOWN_PASS
 export function signToken(user, hours = 12) {
   const payload = Buffer.from(JSON.stringify({ u: user, e: Date.now() + hours * 3600e3 })).toString('base64url')
   return payload + '.' + crypto.createHmac('sha256', SECRET).update(payload).digest('base64url')
@@ -81,3 +86,20 @@ export function throttled(ip) {
   return t.length >= 8
 }
 export const noteTry = (ip) => tries.set(ip, [...(tries.get(ip) || []), Date.now()])
+
+// Every admin action goes through this: a valid sign-in, and not the starter password (which anyone who read the README knows).
+export async function requireAdmin(req, res) {
+  const t = verifyToken(req)
+  if (!t) { send(res, 401, { error: 'Not signed in' }); return null }
+  if (await isDefaultLogin()) { send(res, 403, { error: 'Set your own username and password first (Settings).', defaultLogin: true }); return null }
+  return t
+}
+// small per-instance limiter for the public order endpoint
+const hits = new Map()
+export function limited(ip, max = 10) {
+  const now = Date.now(), t = (hits.get(ip) || []).filter((x) => now - x < 60000)
+  hits.set(ip, t)
+  if (t.length >= max) return true
+  t.push(now)
+  return false
+}

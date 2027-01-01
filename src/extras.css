@@ -14,8 +14,8 @@
 .st-badge { position: absolute; top: -5px; right: -5px; min-width: 19px; height: 19px; padding: 0 5px; border-radius: 99px; background: var(--ink); color: #0a0a0c; font-size: 11px; font-weight: 800; display: grid; place-items: center; border: 2px solid #08080a; animation: rise .35s both; }
 .st-more { position: relative; }
 .st-menu { position: absolute; right: 0; top: calc(100% + 10px); z-index: 60; width: 248px; padding: 8px; border-radius: 20px; background: rgba(19, 19, 23, .98); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(0, 0, 0, .65); transform-origin: 100% 0; }
-.st-menu a { display: flex; align-items: center; gap: 12px; padding: 12px 12px; border-radius: 13px; font-size: 14px; font-weight: 600; transition: background .2s; }
-.st-menu a:hover { background: rgba(255, 255, 255, .08); } .st-menu a svg { color: var(--mute); flex: none; }
+.st-menu a, .st-menu-btn { display: flex; align-items: center; gap: 12px; padding: 12px 12px; border-radius: 13px; font-size: 14px; font-weight: 600; transition: background .2s; }
+.st-menu a:hover, .st-menu-btn:hover { background: rgba(255, 255, 255, .08); } .st-menu a svg, .st-menu-btn svg { color: var(--mute); flex: none; } .st-menu-btn { width: 100%; border: 0; background: none; color: inherit; font-family: inherit; text-align: left; cursor: pointer; min-height: 44px; }
 .st-menu a em { margin-left: auto; font-style: normal; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--ink); color: #0a0a0c; }
 
 /* ── toasts ── */

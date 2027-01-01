@@ -4,6 +4,8 @@ import { AnimatePresence, m as motion } from 'framer-motion'
 import { cart, useCart, buildOrderText, placeOrder } from '../lib/cart.js'
 import { kes } from '../lib/money.js'
 import { shop } from '../merch.js'
+import { settings } from '../settings.js'
+import { brand } from '../brand.js'
 import { Icon } from './Icon.jsx'
 import RequestDone from './RequestDone.jsx'
 import { sendRequest, specs } from '../lib/requests.js'
@@ -128,7 +130,7 @@ export function CartDrawer() {
 
   const submit = async (e) => {
     e.preventDefault()
-    if (!c.items.length || busy) return
+    if (!c.items.length || busy || !settings.storeOpen) return
     setBusy(true)
     const order = await placeOrder(form)
     const result = await sendRequest(specs.order(order))
@@ -202,10 +204,20 @@ export function CartDrawer() {
                   <label><span>Your name</span><input value={form.name} onChange={set('name')} placeholder="Jane Wanjiru" autoComplete="name" required /></label>
                   <label><span>Phone / WhatsApp</span><input value={form.phone} onChange={set('phone')} placeholder="07xx xxx xxx" inputMode="tel" autoComplete="tel" required /></label>
                   <label><span>Delivery location</span><input value={form.location} onChange={set('location')} placeholder="Town, estate or pickup" required /></label>
-                  <label><span>Note (optional)</span><input value={form.note} onChange={set('note')} placeholder="Anything we should know?" /></label>
+                  <label><span>Note (optional)</span><input value={form.note} onChange={set('note')} placeholder={settings.orderNoteHint || 'Anything we should know?'} /></label>
                 </div>
-                <button className="btn btn-dark btn-lg place" type="submit" disabled={busy}><Icon name="send" size={18} /> {busy ? 'Preparing your order…' : 'Place order'}</button>
-                <p className="dnote mono">Your order becomes a PDF you send us on WhatsApp. We also get it by email and confirm delivery with you.</p>
+                {settings.storeOpen === false ? (
+                  <div className="paused" role="status">
+                    <b>Orders are paused</b>
+                    <p>{settings.pausedMessage}</p>
+                    <a className="btn btn-dark" href={`https://wa.me/${brand.whatsapp}`} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={17} /> Message us on WhatsApp</a>
+                  </div>
+                ) : (
+                  <>
+                    <button className="btn btn-dark btn-lg place" type="submit" disabled={busy}><Icon name="send" size={18} /> {busy ? 'Preparing your order…' : 'Place order'}</button>
+                    <p className="dnote mono">Your order becomes a PDF you send us on WhatsApp. We also get it by email and confirm delivery with you.</p>
+                  </>
+                )}
                 <button type="button" className="clear mono" onClick={() => cart.clear()}>Empty bag</button>
               </form>
             )}

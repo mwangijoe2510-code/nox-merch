@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { AnimatePresence, m as motion } from 'framer-motion'
 import { products } from '../merch.js'
 import { kes } from '../lib/money.js'
+import Price from './Price.jsx'
 import { typeName, isHead } from '../lib/merchTypes.js'
 import { Pic } from './Pic.jsx'
 import { HeartButton } from './Heart.jsx'
@@ -80,7 +81,7 @@ export default function Search({ open, onClose }) {
                       <Link to={`/p/${p.slug}?c=${c.id}`} onClick={onClose} className="sc-in">
                         <span className={'sc-pic ' + (isHead(p.type) ? 'is-head' : 'is-wear')}><Pic product={p} colorId={c.id} small /></span>
                         <b>{p.name.replace('NOX ', '')}</b>
-                        <small className="mono">{kes(p.price)}</small>
+                        <small className="mono"><Price p={p} /></small>
                         <span className="sc-dots" aria-label={p.colors.map((x) => x.label).join(', ')}>{p.colors.map((x) => <i key={x.id} style={{ '--c': x.hex }} />)}</span>
                         {p.inStock === false ? <em className="sc-tag mono">Sold out</em> : p.badge ? <em className="sc-tag mono">{p.badge}</em> : null}
                       </Link>

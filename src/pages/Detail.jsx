@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { AnimatePresence, m as motion } from 'framer-motion'
 import { products, shop, info } from '../merch.js'
-import { cart, findProduct, findColor } from '../lib/cart.js'
+import { cart, findProduct, findColor, isSoldOut } from '../lib/cart.js'
 import { kes } from '../lib/money.js'
+import Price from '../components/Price.jsx'
 import { typeName, isHead } from '../lib/merchTypes.js'
 import { brand } from '../brand.js'
 import { ss } from '../lib/store.js'
@@ -16,7 +17,7 @@ import { SizeTable } from '../components/SizeTable.jsx'
 
 const pad = (n) => String(n).padStart(2, '0')
 const wrapN = (n, i) => ((i % n) + n) % n
-const FAMILIES = [['hoodie', 'sweat', 'zip'], ['tee', 'polo'], ['cap', 'hat', 'beanie', 'bucket']]
+const FAMILIES = [['hoodie', 'sweat', 'zip', 'jacket'], ['tee', 'polo'], ['cap', 'hat', 'beanie', 'bucket', 'accessory']]
 
 // full-screen photo: tap to zoom in, scroll / drag to look around
 function Lightbox({ p, c, onClose }) {
@@ -89,7 +90,7 @@ export default function Detail({ slug }) {
   const addBtn = useRef()
   const idx = products.findIndex((x) => x.slug === slug)
   const c = findColor(p, sp.get('c'))
-  useEffect(() => { setSize(p && p.sizes.length === 1 ? p.sizes[0] : ''); setStuck(false) }, [slug])
+  useEffect(() => { setSize(p && p.sizes.length === 1 && !(p.soldOutSizes || []).includes(p.sizes[0]) ? p.sizes[0] : ''); setStuck(false) }, [slug])
   useEffect(() => { if (p) { pushRecent(p.slug, c.id); document.title = `${p.name} · NOX Studio` } }, [slug, c && c.id])
   // warm up the neighbours so the arrows feel instant
   useEffect(() => {
@@ -114,7 +115,8 @@ export default function Detail({ slug }) {
   }, [go])
   if (!p) return <Navigate to="/" replace />
   const head = isHead(p.type)
-  const out = p.inStock === false
+  const out = isSoldOut(p, c.id, size)
+  const soldSize = (s) => (p.soldOutSizes || []).includes(s)
   const add = () => {
     if (out) return
     if (!size) { setShake(true); setTimeout(() => setShake(false), 600); toast('Choose a size first'); return }
@@ -149,21 +151,21 @@ export default function Detail({ slug }) {
           <div className="pd-info" key={slug}>
             <span className="mono eb">{typeName(p.type)}{p.badge ? ` · ${p.badge}` : ''}</span>
             <h1>{p.name}</h1>
-            <div className="pd-pr"><b className="pr">{kes(p.price)}</b>
+            <div className="pd-pr"><b className="pr"><Price p={p} /></b>
               <span className="pd-tools"><HeartButton slug={p.slug} color={c.id} /><button type="button" className="heart" onClick={share} aria-label="Share this piece"><Icon name="share" size={19} /><span>Share</span></button></span>
             </div>
             <p className="bl">{p.blurb}</p>
             <div className="row"><span className="mono">Colour</span><em>{c.label}</em></div>
-            <div className="sw">{p.colors.map((x) => <button key={x.id} className={x.id === c.id ? 'on' : ''} style={{ '--c': x.hex }} onClick={() => setSp({ c: x.id }, { replace: true })} aria-label={x.label} title={x.label} />)}</div>
+            <div className="sw">{p.colors.map((x) => <button key={x.id} className={(x.id === c.id ? 'on' : '') + (x.soldOut ? ' sold' : '')} style={{ '--c': x.hex }} onClick={() => setSp({ c: x.id }, { replace: true })} aria-label={x.label + (x.soldOut ? ' (sold out)' : '')} title={x.label + (x.soldOut ? ' (sold out)' : '')} />)}</div>
             <div className="row"><span className="mono">Size</span>{p.sizes.length === 1 ? <em>{p.sizes[0]}</em> : <button type="button" className="st-link mono" onClick={() => setGuide(true)}><Icon name="ruler" size={14} /> Size guide</button>}</div>
-            <div className={'szg' + (shake ? ' shake' : '')}>{p.sizes.map((s) => <button key={s} className={s === size ? 'on' : ''} onClick={() => setSize(s)}>{s}</button>)}</div>
+            <div className={'szg' + (shake ? ' shake' : '')}>{p.sizes.map((s) => <button key={s} className={(s === size ? 'on' : '') + (soldSize(s) ? ' sold' : '')} disabled={soldSize(s)} onClick={() => setSize(s)} title={soldSize(s) ? 'Sold out' : undefined}>{s}</button>)}</div>
             {shake ? <small className="err mono">Choose a size first</small> : null}
             <button ref={addBtn} className={'st-btn big' + (added ? ' ok' : '')} onClick={add} disabled={out}>{label}</button>
             <div className="alt">
               <button className="st-link mono" onClick={() => cart.open()}>View bag</button>
               <a className="st-link mono" href={wa} target="_blank" rel="noreferrer">Ask about this piece</a>
             </div>
-            <ul className="det">{p.details.map((d) => <li key={d}>{d}</li>)}</ul>
+            <ul className="det">{(p.details || []).map((d) => <li key={d}>{d}</li>)}</ul>
             <div className="accs">
               <Acc title="Delivery & payment" icon="truck">
                 <p>{shop.deliveryNote}.</p>
@@ -174,7 +176,7 @@ export default function Detail({ slug }) {
             </div>
             <div className="cl">
               <span className="mono">{shop.bundleTitle}</span>
-              <div>{others.map((o) => { const oc = findColor(o, c.id); return <Link key={o.slug} to={`/p/${o.slug}?c=${oc.id}`}><span className={'cl-pic ' + (isHead(o.type) ? 'is-head' : 'is-wear')}><Pic product={o} colorId={oc.id} small /></span><b>{o.name.replace('NOX ', '')}</b><small className="mono">{kes(o.price)}</small></Link> })}</div>
+              <div>{others.map((o) => { const oc = findColor(o, c.id); return <Link key={o.slug} to={`/p/${o.slug}?c=${oc.id}`}><span className={'cl-pic ' + (isHead(o.type) ? 'is-head' : 'is-wear')}><Pic product={o} colorId={oc.id} small /></span><b>{o.name.replace('NOX ', '')}</b><small className="mono"><Price p={o} /></small></Link> })}</div>
             </div>
           </div>
         </div>

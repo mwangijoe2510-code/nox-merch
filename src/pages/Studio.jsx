@@ -4,12 +4,14 @@ import { AnimatePresence, LazyMotion, domMax, m as motion } from 'framer-motion'
 import '../studio.css'
 import '../extras.css'
 import { products, shop, studio, looks } from '../merch.js'
+import { settings } from '../settings.js'
 import { cart, findProduct, findColor } from '../lib/cart.js'
 import { kes } from '../lib/money.js'
+import Price from '../components/Price.jsx'
 import { typeName, isHead, thumb } from '../lib/merchTypes.js'
 import { brand } from '../brand.js'
-import { SITE_URL } from '../config.js'
-import { track, useContentVersion } from '../lib/content.js'
+import { siteLink } from '../lib/site.js'
+import { useContentVersion } from '../lib/content.js'
 import { CartDrawer, BagDock } from '../components/Bag.jsx'
 import { Pic, drop } from '../components/Pic.jsx'
 import { Icon } from '../components/Icon.jsx'
@@ -18,6 +20,7 @@ import { InstallCard, InstallSheet } from '../components/StudioInstall.jsx'
 import { HeaderRight } from '../components/Chrome.jsx'
 import Search from '../components/Search.jsx'
 import Toasts from '../components/Toasts.jsx'
+import Announce, { announcementShown } from '../components/Announce.jsx'
 import Detail from './Detail.jsx'
 const Pages = { saved: lazy(() => import('./Pages.jsx').then((m) => ({ default: m.SavedPage }))), orders: lazy(() => import('./Pages.jsx').then((m) => ({ default: m.OrdersPage }))), info: lazy(() => import('./Pages.jsx').then((m) => ({ default: m.InfoPage }))) }
 import { isStandalone } from '../lib/pwa.js'
@@ -35,7 +38,11 @@ const useVW = () => {
 const variants = () => products.flatMap((p) => p.colors.map((c) => ({ key: p.slug + '|' + c.id, p, c })))
 const pad = (n) => String(n).padStart(2, '0')
 const wrapN = (n, i) => ((i % n) + n) % n
-const defSize = (p) => (p.sizes.includes('M') ? 'M' : p.sizes[0])
+const defSize = (p) => {
+  const ok = p.sizes.filter((s) => !(p.soldOutSizes || []).includes(s))
+  return ok.includes('M') ? 'M' : ok[0] || p.sizes[0]
+}
+const soldV = (v) => v.p.inStock === false || !!v.c.soldOut
 
 // wheel / drag / arrow keys → step(±1). Returns a ref holding the time of the last drag (to ignore the click that follows).
 function useNav(ref, step) {
@@ -129,7 +136,7 @@ function LookScene({ vw }) {
   }).filter(Boolean)
   const sub = rows.reduce((s, r) => s + (Number(r.p.price) || 0), 0)
   const types = rows.map((r) => r.p.type)
-  const bundle = types.some((t) => ['hoodie', 'sweat', 'zip'].includes(t)) && types.some((t) => ['tee', 'polo'].includes(t)) && types.some(isHead)
+  const bundle = types.some((t) => ['hoodie', 'sweat', 'zip', 'jacket'].includes(t)) && types.some((t) => ['tee', 'polo'].includes(t)) && types.some(isHead)
   const save = bundle ? Math.round((sub * (Number(shop.bundleDiscount) || 0)) / 100) : 0
   const addLook = () => {
     drop(fig.current, () => {})
@@ -223,7 +230,8 @@ function LookScene({ vw }) {
 
 /* ───────── scene 2: the rail (garments only) ───────── */
 function RailScene({ vw }) {
-  const list = useMemo(() => variants().filter((v) => !isHead(v.p.type)), [])
+  const ver = useContentVersion()
+  const list = useMemo(() => variants().filter((v) => !isHead(v.p.type)), [ver])
   const per = vw > 980 ? 4 : vw > 700 ? 3 : 2
   const rows = []
   for (let i = 0; i < list.length; i += per) rows.push(list.slice(i, i + per))
@@ -233,8 +241,8 @@ function RailScene({ vw }) {
   const imgRefs = useRef({})
   const addIt = (v) => {
     const size = sizes[v.key] || defSize(v.p)
+    if (!cart.add(v.p.slug, v.c.id, size, 1)) return
     drop(imgRefs.current[v.key], () => {})
-    cart.add(v.p.slug, v.c.id, size, 1)
     setDone(v.key)
     setOpen(null)
     setTimeout(() => setDone(null), 1800)
@@ -255,7 +263,7 @@ function RailScene({ vw }) {
                 const isOpen = open === v.key
                 const size = sizes[v.key] || defSize(v.p)
                 return (
-                  <div key={v.key} className={'sh-it rl-item' + (isOpen ? ' open' : '') + (done === v.key ? ' done' : '')} style={{ '--k': k, '--sw': 5 + (k % 4) + 's' }}>
+                  <div key={v.key} className={'sh-it rl-item' + (isOpen ? ' open' : '') + (done === v.key ? ' done' : '') + (soldV(v) ? ' sold' : '')} style={{ '--k': k, '--sw': 5 + (k % 4) + 's' }}>
                     <div className="rl-hang">
                       <span className="rl-sway">
                         <button className="rl-pic" ref={(el) => { imgRefs.current[v.key] = el }} onClick={() => setOpen(isOpen ? null : v.key)} aria-label={`${v.p.name}, ${v.c.label}`}>
@@ -265,11 +273,11 @@ function RailScene({ vw }) {
                     </div>
                     <div className="sh-meta">
                       <b>{v.p.name}</b>
-                      <small className="mono">{v.c.label} · {kes(v.p.price)}</small>
+                      <small className="mono">{v.c.label} · <Price p={v.p} /></small>{soldV(v) ? <em className="sold-tag mono">Sold out</em> : null}
                     </div>
                     <div className="rl-pop" onClick={(e) => e.stopPropagation()}>
-                      {v.p.sizes.length > 1 ? <div className="sz">{v.p.sizes.map((s) => <button key={s} className={s === size ? 'on' : ''} onClick={() => setSizes({ ...sizes, [v.key]: s })}>{s}</button>)}</div> : null}
-                      <button className="st-btn sm" onClick={() => addIt(v)}>Drop in bag</button>
+                      {v.p.sizes.length > 1 ? <div className="sz">{v.p.sizes.map((s) => <button key={s} className={(s === size ? 'on' : '') + ((v.p.soldOutSizes || []).includes(s) ? ' sold' : '')} disabled={(v.p.soldOutSizes || []).includes(s)} onClick={() => setSizes({ ...sizes, [v.key]: s })}>{s}</button>)}</div> : null}
+                      <button className="st-btn sm" onClick={() => addIt(v)} disabled={soldV(v)}>{soldV(v) ? 'Sold out' : 'Drop in bag'}</button>
                       <Link className="rl-more mono" to={`/p/${v.p.slug}?c=${v.c.id}`}>Details</Link>
                     </div>
                     {done === v.key ? <span className="rl-ok mono">In your bag</span> : null}
@@ -286,7 +294,8 @@ function RailScene({ vw }) {
 
 /* ───────── scene 3: the shelf (headwear only; nothing here ever has a hanger) ───────── */
 function ShelfScene({ vw }) {
-  const list = useMemo(() => variants().filter((v) => isHead(v.p.type)), [])
+  const ver = useContentVersion()
+  const list = useMemo(() => variants().filter((v) => isHead(v.p.type)), [ver])
   const per = vw > 1280 ? 5 : vw > 980 ? 4 : vw > 700 ? 3 : 2
   const rows = []
   for (let i = 0; i < list.length; i += per) rows.push(list.slice(i, i + per))
@@ -294,8 +303,8 @@ function ShelfScene({ vw }) {
   const [done, setDone] = useState(null)
   const imgRefs = useRef({})
   const addIt = (v) => {
+    if (!cart.add(v.p.slug, v.c.id, v.p.sizes.find((z) => !(v.p.soldOutSizes || []).includes(z)) || v.p.sizes[0] || 'One size', 1)) return
     drop(imgRefs.current[v.key], () => {})
-    cart.add(v.p.slug, v.c.id, v.p.sizes[0] || 'One size', 1)
     setDone(v.key)
     setOpen(null)
     setTimeout(() => setDone(null), 1800)
@@ -313,16 +322,16 @@ function ShelfScene({ vw }) {
               {row.map((v) => {
                 const isOpen = open === v.key
                 return (
-                  <div key={v.key} className={'sh-it' + (isOpen ? ' open' : '') + (done === v.key ? ' done' : '')}>
+                  <div key={v.key} className={'sh-it' + (isOpen ? ' open' : '') + (done === v.key ? ' done' : '') + (soldV(v) ? ' sold' : '')}>
                     <button className="sh-pic" ref={(el) => { imgRefs.current[v.key] = el }} onClick={() => setOpen(isOpen ? null : v.key)} aria-label={`${v.p.name}, ${v.c.label}`}>
                       <Pic product={v.p} colorId={v.c.id} eager={rows[0].includes(v)} sizes={per > 3 ? '20vw' : per > 2 ? '33vw' : '50vw'} />
                     </button>
                     <div className="sh-meta">
                       <b>{v.p.name}</b>
-                      <small className="mono">{v.c.label} · {kes(v.p.price)}</small>
+                      <small className="mono">{v.c.label} · <Price p={v.p} /></small>{soldV(v) ? <em className="sold-tag mono">Sold out</em> : null}
                     </div>
                     <div className="sh-pop" onClick={(e) => e.stopPropagation()}>
-                      <button className="st-btn sm" onClick={() => addIt(v)}>Drop in bag</button>
+                      <button className="st-btn sm" onClick={() => addIt(v)} disabled={soldV(v)}>{soldV(v) ? 'Sold out' : 'Drop in bag'}</button>
                       <Link className="rl-more mono" to={`/p/${v.p.slug}?c=${v.c.id}`}>Details</Link>
                     </div>
                     {done === v.key ? <span className="rl-ok mono">In your bag</span> : null}
@@ -339,7 +348,8 @@ function ShelfScene({ vw }) {
 
 /* ───────── scene 4: floating gallery ───────── */
 function GalleryScene({ vw }) {
-  const list = useMemo(() => variants(), [])
+  const ver = useContentVersion()
+  const list = useMemo(() => variants(), [ver])
   const n = list.length
   const nav = useNavigate()
   const [f, setF] = useState(0)
@@ -368,7 +378,7 @@ function GalleryScene({ vw }) {
       <div className="gl-copy" key={cur.key}>
         <span className="mono">{cur.c.label} · {typeName(cur.p.type)}</span>
         <h1>{cur.p.name}</h1>
-        <b className="pr">{kes(cur.p.price)}</b>
+        <b className="pr"><Price p={cur.p} /></b>
         <Link to={`/p/${cur.p.slug}?c=${cur.c.id}`} className="st-link mono">View details <Icon name="arrow" size={14} /></Link>
       </div>
       <div className="gl-field">
@@ -405,7 +415,7 @@ function GalleryScene({ vw }) {
 const TABS = [['look', 'Try the look', 'Looks'], ['rail', 'The rail', 'Rail'], ['shelf', 'The shelf', 'Shelf'], ['gallery', 'Gallery', 'Gallery']]
 
 export default function Studio() {
-  useContentVersion()
+  const cver = useContentVersion()
   const { pathname, search } = useLocation()
   const nav = useNavigate()
   const vw = useVW()
@@ -419,10 +429,17 @@ export default function Studio() {
   })
   const [guide, setGuide] = useState(false)
   const [find, setFind] = useState(false)
+  const [, setAnnClosed] = useState(0)
+  const showAnn = announcementShown()
   const asApp = isStandalone()
   const wantInstall = new URLSearchParams(search).get('install') === '1'
   const finishIntro = useCallback(() => { try { ss.setItem('nox-studio-seen', '1') } catch { /* ignore */ } setIntro(false) }, [])
   const closeFind = useCallback(() => setFind(false), [])
+  useEffect(() => {
+    const d = String(settings.seoDescription || '').trim()
+    const m = document.querySelector('meta[name="description"]')
+    if (m && d) m.setAttribute('content', d)
+  }, [cver])
   useEffect(() => {
     document.documentElement.classList.add('is-studio')
     return () => document.documentElement.classList.remove('is-studio')
@@ -432,7 +449,6 @@ export default function Studio() {
     const names = { saved: 'Saved', orders: 'My orders', info: 'Delivery, sizing & care' }
     document.title = (page ? names[page] + ' · ' : '') + studio.brand + ' · merch by NOX Digital'
   }, [page, slug])
-  useEffect(() => { track(pathname) }, [pathname])
   useEffect(() => { if (!slug && !page) try { ss.setItem('nox-studio-view', scene) } catch { /* ignore */ } }, [scene, slug, page])
   useEffect(() => {
     const el = root.current
@@ -465,10 +481,11 @@ export default function Studio() {
   const onScenes = !slug && !page
   return (
     <LazyMotion features={domMax}>
-    <div className="studio" ref={root} data-scene={slug ? 'detail' : page ? 'page' : scene}>
+    <div className={'studio' + (showAnn ? ' has-ann' : '')} ref={root} data-scene={slug ? 'detail' : page ? 'page' : scene}>
+      <Announce onClose={() => setAnnClosed((n) => n + 1)} />
       <header className="st-bar">
         <div className="st-left">
-          <a href={SITE_URL} target={asApp ? '_blank' : undefined} rel="noopener" className="st-exit" aria-label="Go to the NOX Digital website"><Icon name={asApp ? 'arrowUR' : 'arrow'} size={16} /><span>NOX Digital</span></a>
+          <a href={siteLink()} target={asApp ? '_blank' : undefined} rel="noopener" className="st-exit" aria-label="Go to the NOX Digital website"><Icon name={asApp ? 'arrowUR' : 'arrow'} size={16} /><span>NOX Digital</span></a>
           <Link to="/" className="st-mark mono" aria-label="NOX Studio home">{studio.brand}</Link>
         </div>
         <nav className="st-tabs" aria-label="Studio views">
